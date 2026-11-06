@@ -2,7 +2,7 @@
 Example usage of PyTorch Sobol sensitivity analysis methods
 """
 import torch
-from methods import (
+from pytorch_sobol import (
     compute_first_order_sobol_algorithm1,
     compute_first_order_sobol_algorithm2,
     compute_first_order_sobol_jia_taflanidis,
@@ -29,16 +29,16 @@ def ishigami_function(X: torch.Tensor, a: float = 7.0, b: float = 0.1) -> torch.
 
 
 def example_with_existing_samples():
-    """Example using algorithms 1, 2, and Jia-Taflanidis with pre-generated samples"""
+    """Example using binned and revised KDE estimators with pre-generated samples"""
     print("=" * 70)
-    print("Example 1: Using existing samples (Algorithms 1, 2, Jia-Taflanidis)")
+    print("Example 1: Using existing samples (balanced bins and revised KDE)")
     print("=" * 70)
     
     # Generate samples from uniform distribution [-π, π]
-    n = 10000
+    n = 4096
     d = 3
     torch.manual_seed(42)
-    X = torch.rand(n, d) * 2 * torch.pi - torch.pi
+    X = torch.rand(n, d, dtype=torch.float64) * 2 * torch.pi - torch.pi
     Y = ishigami_function(X)
     
     print(f"\nGenerated {n} samples of Ishigami function")
@@ -57,15 +57,15 @@ def example_with_existing_samples():
     for i in range(d):
         print(f"  S{i+1} = {S2[i]:.4f}")
     
-    # Jia & Taflanidis with fixed bandwidth
-    S3 = compute_first_order_sobol_jia_taflanidis(X, Y, bandwidth=0.3)
-    print(f"\nJia & Taflanidis (fixed bandwidth=0.3):")
+    # Revised KDE with a fixed bandwidth suited to the Ishigami benchmark
+    S3 = compute_first_order_sobol_jia_taflanidis(X, Y, bandwidth=0.1)
+    print(f"\nRevised KDE (fixed bandwidth=0.1):")
     for i in range(d):
         print(f"  S{i+1} = {S3[i]:.4f}")
     
-    # Jia & Taflanidis with automatic bandwidth
+    # Scott's density bandwidth can oversmooth conditional means
     S4 = compute_first_order_sobol_jia_taflanidis_v2(X, Y)
-    print(f"\nJia & Taflanidis v2 (automatic bandwidth):")
+    print(f"\nRevised KDE (Scott bandwidth; may oversmooth):")
     for i in range(d):
         print(f"  S{i+1} = {S4[i]:.4f}")
 
@@ -82,7 +82,7 @@ def example_monte_carlo():
     
     # Define a sampler that generates uniform samples in [-π, π]
     def uniform_sampler(n_samples, n_dims):
-        return torch.rand(n_samples, n_dims) * 2 * torch.pi - torch.pi
+        return torch.rand(n_samples, n_dims, dtype=torch.float64) * 2 * torch.pi - torch.pi
     
     # Compute Sobol indices
     n_samples = 5000
@@ -139,7 +139,7 @@ def example_with_cuda():
         return ishigami_function(X)
     
     def uniform_sampler(n_samples, n_dims):
-        return torch.rand(n_samples, n_dims) * 2 * torch.pi - torch.pi
+        return torch.rand(n_samples, n_dims, device=device) * 2 * torch.pi - torch.pi
     
     S_mc = compute_first_order_sobol_monte_carlo(
         model=model,
